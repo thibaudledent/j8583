@@ -248,7 +248,7 @@ public enum IsoType {
 	        char[] c = new char[length];
 	        char[] x = value.toCharArray();
 	        if (x.length > length) {
-	        	throw new IllegalArgumentException("Numeric value is larger than intended length: " + value + " LEN " + length);
+	        	throw new IllegalArgumentException("Numeric value has " + x.length + " characters, more than the field length " + length);
 	        }
 	        int lim = c.length - x.length;
 	        for (int i = 0; i < lim; i++) {
@@ -297,7 +297,7 @@ public enum IsoType {
 		if (this == NUMERIC) {
 			String x = String.format(String.format("%%0%dd", length), value);
 	        if (x.length() > length) {
-	        	throw new IllegalArgumentException("Numeric value is larger than intended length: " + value + " LEN " + length);
+	        	throw new IllegalArgumentException("Numeric value has " + x.length() + " characters, more than the field length " + length);
 	        }
 	        return x;
 		} else if (this == ALPHA || VARIABLE_LENGTH_VAR_TYPES.contains(this)) {

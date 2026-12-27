@@ -182,7 +182,7 @@ public class IsoValue<T> {
         variableLengthFieldsInHex = hexa;
         encoder = custom;
         if (length == 0 && t.needsLength()) {
-            throw new IllegalArgumentException(String.format("Length must be greater than zero for type %s (value '%s')", t, val));
+            throw new IllegalArgumentException("Length must be greater than zero for type " + t);
         } else if (VARIABLE_LENGTH_VAR_TYPES.contains(t)) {
             if (len == 0) {
                 length = custom == null ? val.toString().length() : custom.encodeField(value).length();
