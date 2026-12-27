@@ -1,18 +1,13 @@
 # About the release
 
-A release is automatically triggered after each merge to the main branch.
+Releases are made on demand. Run the [release](https://github.com/thibaudledent/j8583/actions/workflows/release.yaml) workflow on the main branch:
 
-## Manual release
+* leave `version` empty to release the current `pom.xml` version (a patch release)
+* set `version` for a minor or major release, e.g. `1.27.0`
 
-To force a release a new version of the library to Maven Central:
+Then merge the pull request it opens, which updates the snapshot version and the README.
 
-1) Increment the [version](https://github.com/thibaudledent/j8583/blob/main/pom.xml#L7) of the library in the main `pom.xml`  and create a Pull Request
-
-2) Merge the Pull Request to the main branch
-
-3) Run the [manual-release](https://github.com/thibaudledent/j8583/actions/workflows/manual-release.yaml) workflow (see also [Manually running a workflow](https://docs.github.com/en/actions/managing-workflow-runs/manually-running-a-workflow))
-
-4) Once the pipeline is green, your new version will appear after some time in [repo1.maven.org/.../j8583/](https://repo1.maven.org/maven2/io/github/thibaudledent/j8583/j8583/) (and a bit later in: [search.maven.org/artifact/.../j8583](https://search.maven.org/artifact/io.github.thibaudledent.j8583/j8583))
+Once the workflow is green, the new version will appear after some time in [repo1.maven.org/.../j8583/](https://repo1.maven.org/maven2/io/github/thibaudledent/j8583/j8583/) (and a bit later in: [search.maven.org/artifact/.../j8583](https://search.maven.org/artifact/io.github.thibaudledent.j8583/j8583)).
 
 ## Secrets Repository Variables
 
