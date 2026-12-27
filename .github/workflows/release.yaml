@@ -1,13 +1,17 @@
 name: release
 
 on:
-  # Trigger analysis when pushing in main
-  push:
-    branches:
-      - main
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, e.g. 1.27.0 (empty: the pom.xml version without -SNAPSHOT)'
+        required: false
+        type: string
 
 jobs:
   release:
+    # Releases are only made from main
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
@@ -21,6 +25,7 @@ jobs:
       run: |
        "${GITHUB_WORKSPACE}/release.sh"
       env:
+        REQUESTED_VERSION: ${{ inputs.version }}
         GPG_SECRET_KEY: ${{ secrets.GPG_SECRET_KEY }}
         GPG_OWNERTRUST: ${{ secrets.GPG_OWNERTRUST }}
         CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}

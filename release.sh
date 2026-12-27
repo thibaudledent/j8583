@@ -34,7 +34,11 @@ git fetch --tags
 
 echo "Determine the release version of the application from the previous tag and the provided release scope."
 CURRENT_DEV_VERSION="$(mvn org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout)"
-RELEASE_VERSION="${CURRENT_DEV_VERSION//-SNAPSHOT/}"
+RELEASE_VERSION="${REQUESTED_VERSION:-${CURRENT_DEV_VERSION//-SNAPSHOT/}}"
+if ! [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Invalid release version '$RELEASE_VERSION', expected MAJOR.MINOR.PATCH."
+  exit 1
+fi
 echo "The release version is $RELEASE_VERSION"
 
 NEXT_DEV_VERSION=$(echo "$RELEASE_VERSION" | awk '{split($1,a,"."); print a[1] "." a[2] "."  a[3]+1 "-SNAPSHOT"}')
