@@ -205,12 +205,11 @@ public class MessageFactory<T extends IsoMessage> {
     /**
      * Sets the character encoding used for parsing ALPHA, LLVAR and LLLVAR fields.
      *
-     * @param value the value
+     * @param value the name of a charset supported by this JVM
+     * @throws IllegalArgumentException if the value is null or is not a supported charset
      */
     public void setCharacterEncoding(String value) {
-        if (encoding == null) {
-            throw new IllegalArgumentException("Cannot set null encoding.");
-        }
+        IsoMessage.validateEncoding(value);
         encoding = value;
         if (!parseMap.isEmpty()) {
             for (Map<Integer, FieldParseInfo> pt : parseMap.values()) {
@@ -495,12 +494,7 @@ public class MessageFactory<T extends IsoMessage> {
      * @return the t
      */
     public T newMessage(int type) {
-        T m;
-        if (binIsoHeaders.get(type) != null) {
-            m = createIsoMessageWithBinaryHeader(binIsoHeaders.get(type));
-        } else {
-            m = createIsoMessage(isoHeaders.get(type));
-        }
+        T m = createIsoMessageWithHeaderFor(type);
         m.setType(type);
         m.setEtx(etx);
         m.setBinaryHeader(isBinaryHeader());
@@ -552,6 +546,13 @@ public class MessageFactory<T extends IsoMessage> {
         return createResponse(request, true);
     }
 
+    private T createIsoMessageWithHeaderFor(int type) {
+        byte[] binaryIsoHeader = binIsoHeaders.get(type);
+        return binaryIsoHeader != null
+                ? createIsoMessageWithBinaryHeader(binaryIsoHeader)
+                : createIsoMessage(isoHeaders.get(type));
+    }
+
     /**
      * Creates a message to respond to a request. Increments the message type by 16,
      * sets all fields from the template if there is one,
@@ -563,7 +564,7 @@ public class MessageFactory<T extends IsoMessage> {
      * @return the t
      */
     public T createResponse(T request, boolean copyAllFields) {
-        T resp = createIsoMessage(isoHeaders.get(request.getType() + 16));
+        T resp = createIsoMessageWithHeaderFor(request.getType() + 16);
         resp.setCharacterEncoding(request.getCharacterEncoding());
         resp.setBinaryHeader(request.isBinaryHeader());
         resp.setBinaryFields(request.isBinaryFields());
@@ -571,6 +572,7 @@ public class MessageFactory<T extends IsoMessage> {
         resp.setType(request.getType() + 16);
         resp.setEtx(etx);
         resp.setForceSecondaryBitmap(forceb2);
+        resp.setForceStringEncoding(request.isForceStringEncoding());
         resp.setEncodeVariableLengthFieldsInHex(request.isEncodeVariableLengthFieldsInHex());
         resp.setSensitiveFields(request.getSensitiveFields());
         //Copy the values from the template or the request (request has preference)

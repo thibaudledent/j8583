@@ -23,7 +23,11 @@ import com.solab.iso8583.util.HexCodec;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
+import java.nio.charset.Charset;
+import java.nio.charset.IllegalCharsetNameException;
+import java.nio.charset.UnsupportedCharsetException;
 import java.util.BitSet;
 import java.util.Map;
 import java.util.Set;
@@ -221,13 +225,23 @@ public class IsoMessage {
     /**
      * Sets the encoding to use.
      *
-     * @param value the value
+     * @param value the name of a charset supported by this JVM
+     * @throws IllegalArgumentException if the value is null or is not a supported charset
      */
     public void setCharacterEncoding(String value) {
+        validateEncoding(value);
+    	encoding = value;
+    }
+
+    static void validateEncoding(String value) {
         if (value == null) {
             throw new IllegalArgumentException("Cannot set null encoding.");
         }
-    	encoding = value;
+        try {
+            Charset.forName(value);
+        } catch (IllegalCharsetNameException | UnsupportedCharsetException ex) {
+            throw new IllegalArgumentException("Unsupported encoding: " + value, ex);
+        }
     }
 
     /**
@@ -250,6 +264,16 @@ public class IsoMessage {
      */
     public void setForceStringEncoding(boolean flag) {
         forceStringEncoding = flag;
+    }
+
+    /**
+     * Returns whether text is encoded using string conversion with the message's encoding.
+     *
+     * @return the flag
+     * @see #setForceStringEncoding(boolean)
+     */
+    public boolean isForceStringEncoding() {
+        return forceStringEncoding;
     }
 
     /**
@@ -668,6 +692,7 @@ public class IsoMessage {
     /**
      * Writes the message to a memory stream and returns a byte array with the result.  
      * @return the byte array
+     * @throws UncheckedIOException if any part of the message cannot be encoded
      */
     public byte[] writeData() {
     	ByteArrayOutputStream bout = new ByteArrayOutputStream();
@@ -675,13 +700,13 @@ public class IsoMessage {
     		try {
     			bout.write(isoHeader.getBytes(encoding));
     		} catch (IOException ex) {
-    			//should never happen, writing to a ByteArrayOutputStream
+    			throw encodingFailure("the ISO header", ex);
     		}
     	} else if (binIsoHeader != null) {
             try {
                 bout.write(binIsoHeader);
             } catch (IOException ex) {
-                //should never happen, writing to a ByteArrayOutputStream
+                throw encodingFailure("the ISO header", ex);
             }
         }
     	//Message Type
@@ -692,7 +717,7 @@ public class IsoMessage {
     		try {
     			bout.write(String.format("%04x", type).getBytes(encoding));
     		} catch (IOException ex) {
-    			//should never happen, writing to a ByteArrayOutputStream
+    			throw encodingFailure("the message type", ex);
     		}
     	}
 
@@ -716,11 +741,15 @@ public class IsoMessage {
         		try {
         			v.write(bout, binaryFields, forceStringEncoding);
         		} catch (IOException ex) {
-        			//should never happen, writing to a ByteArrayOutputStream
+        			throw encodingFailure("field " + i, ex);
         		}
     		}
     	}
     	return bout.toByteArray();
+    }
+
+    private static UncheckedIOException encodingFailure(String part, IOException cause) {
+        return new UncheckedIOException("Cannot encode " + part, cause);
     }
 
     private void writeBitmapToStreamAsBinary(ByteArrayOutputStream bout, BitSet bs) {
@@ -764,8 +793,8 @@ public class IsoMessage {
             bout = bout2;
             try {
                 bout.write(_hb.getBytes(encoding));
-            } catch (IOException ignore) {
-                //never happen
+            } catch (IOException ex) {
+                throw encodingFailure("the bitmap", ex);
             }
         }
     }
