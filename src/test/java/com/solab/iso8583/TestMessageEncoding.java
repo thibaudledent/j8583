@@ -46,7 +46,7 @@ class TestMessageEncoding {
     }
 
     @Test
-    void responseKeepsForcedStringEncoding() throws Exception {
+    void responseKeepsForcedStringEncoding() {
         MessageFactory<IsoMessage> mf = new MessageFactory<>();
         mf.setCharacterEncoding("Cp1047");
         mf.setForceStringEncoding(true);
