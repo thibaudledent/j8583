@@ -642,7 +642,8 @@ public class MessageFactory<T extends IsoMessage> {
     /**
      * Creates a new message instance from the buffer, which must contain a valid ISO8583
      * message. If the factory is set to use binary messages then it will try to parse
-     * a binary message.
+     * a binary message. Corrupt messages only cause a {@link ParseException}, which never
+     * contains field values.
      *
      * @param buf             The byte buffer containing the message. Must not include the length header.
      * @param isoHeaderLength The expected length of the ISO header, after which the message type and the rest of the message must come.
@@ -672,7 +673,11 @@ public class MessageFactory<T extends IsoMessage> {
         if (binaryHeader) {
             type = ((buf[isoHeaderLength] & 0xff) << 8) | (buf[isoHeaderLength + 1] & 0xff);
         } else if (forceStringEncoding) {
-            type = Integer.parseInt(new String(buf, isoHeaderLength, 4, encoding), 16);
+            try {
+                type = Integer.parseInt(new String(buf, isoHeaderLength, 4, encoding), 16);
+            } catch (NumberFormatException ex) {
+                throw new ParseException("Invalid ISO8583 message type", isoHeaderLength);
+            }
         } else {
             type = ((buf[isoHeaderLength] - 48) << 12)
                     | ((buf[isoHeaderLength + 1] - 48) << 8)
@@ -765,13 +770,8 @@ public class MessageFactory<T extends IsoMessage> {
                         log.warn("Field {} is not really in the message even though it's in the bitmap", i);
                         bs.clear(i - 1);
                     } else {
-                        CustomField<?> decoder = fpi.getDecoder();
-                        if (decoder == null) {
-                            decoder = getCustomField(i);
-                        }
-                        IsoValue<?> val = (VARIABLE_LENGTH_VAR_TYPES.contains(fpi.getType()) && forceStringEncoding) ?
-                                fpi.parse(i, buf, pos, decoder)
-                                : fpi.parseBinary(i, buf, pos, decoder);
+                        boolean asText = VARIABLE_LENGTH_VAR_TYPES.contains(fpi.getType()) && forceStringEncoding;
+                        IsoValue<?> val = parseField(fpi, i, buf, pos, !asText);
 
                         if (useTertiaryBitmap && i == IsoMessage.INDEX_OF_TERTIARY_BITMAP) {
                             final byte[] tertiaryBitmap = (byte[]) val.getValue();
@@ -831,11 +831,7 @@ public class MessageFactory<T extends IsoMessage> {
                         log.warn("Field {} is not really in the message even though it's in the bitmap", i);
                         bs.clear(i - 1);
                     } else {
-                        CustomField<?> decoder = fpi.getDecoder();
-                        if (decoder == null) {
-                            decoder = getCustomField(i);
-                        }
-                        IsoValue<?> val = fpi.parse(i, buf, pos, decoder);
+                        IsoValue<?> val = parseField(fpi, i, buf, pos, false);
                         if (useTertiaryBitmap && i == IsoMessage.INDEX_OF_TERTIARY_BITMAP) {
                             final byte[] tertiaryBitmap = ((byte[]) val.getValue());
                             updateBitSetFromBinaryBitmap(bs, tertiaryBitmap, START_OF_TERTIARY_BITMAP_FIELDS - 1); // field x can be found at position x-1
@@ -843,7 +839,11 @@ public class MessageFactory<T extends IsoMessage> {
                         }
                         m.setField(i, val);
                         //To get the correct next position, we need to get the number of bytes, not chars
-                        pos += val.toString().getBytes(fpi.getCharacterEncoding()).length;
+                        try {
+                            pos += val.toString().getBytes(fpi.getCharacterEncoding()).length;
+                        } catch (RuntimeException ex) {
+                            throw invalidField(fpi, i, pos, ex);
+                        }
                         if (val.getType() == IsoType.LLVAR || val.getType() == IsoType.LLBIN || val.getType() == IsoType.LLBCDBIN || val.getType() == IsoType.LLBCDLENGTHALPHANUM || val.getType() == IsoType.LLBINLENGTHNUM || val.getType() == IsoType.LLBINLENGTHALPHANUM || val.getType() == IsoType.LLBINLENGTHBIN) {
                             pos += 2;
                         } else if (val.getType() == IsoType.LLLVAR || val.getType() == IsoType.LLLBIN || val.getType() == IsoType.LLLBCDBIN) {
@@ -861,6 +861,27 @@ public class MessageFactory<T extends IsoMessage> {
         m.setForceStringEncoding(forceStringEncoding);
         m.setSensitiveFields(sensitiveFields);
         return m;
+    }
+
+    private IsoValue<?> parseField(FieldParseInfo fpi, int field, byte[] buf, int pos, boolean binary)
+            throws ParseException, UnsupportedEncodingException {
+        CustomField<?> decoder = fpi.getDecoder();
+        if (decoder == null) {
+            decoder = getCustomField(field);
+        }
+        try {
+            return binary ? fpi.parseBinary(field, buf, pos, decoder) : fpi.parse(field, buf, pos, decoder);
+        } catch (RuntimeException ex) {
+            throw invalidField(fpi, field, pos, ex);
+        }
+    }
+
+    private static ParseException invalidField(FieldParseInfo fpi, int field, int pos, RuntimeException ex) {
+        ParseException parseException = new ParseException(String.format("Cannot parse %s field %d, pos %d: %s",
+                fpi.getType(), field, pos, ex.getClass().getSimpleName()), pos);
+        // The original is not set as the cause, because its message can contain the field's value
+        parseException.setStackTrace(ex.getStackTrace());
+        return parseException;
     }
 
     private void assertAllFieldsPresentHaveParsingGuides(int messageType, BitSet bs, List<Integer> fieldsWithParseGuide) throws ParseException {

@@ -57,8 +57,8 @@ public class AmountParseInfo extends FieldParseInfo {
 		try {
 			return new IsoValue<>(type, new BigDecimal(c).movePointLeft(2));
 		} catch (NumberFormatException ex) {
-			throw new ParseException(String.format("Cannot read amount '%s' field %d pos %d",
-                    c, field, pos), pos);
+			throw new ParseException(String.format("Cannot read amount, field %d pos %d",
+                    field, pos), pos);
         } catch (IndexOutOfBoundsException ex) {
             throw new ParseException(String.format(
                     "Insufficient data for AMOUNT field %d, pos %d", field, pos), pos);
@@ -82,8 +82,8 @@ public class AmountParseInfo extends FieldParseInfo {
 		try {
 			return new IsoValue<>(IsoType.AMOUNT, new BigDecimal(new String(digits)));
 		} catch (NumberFormatException ex) {
-			throw new ParseException(String.format("Cannot read amount '%s' field %d pos %d",
-                    new String(digits), field, pos), pos);
+			throw new ParseException(String.format("Cannot read amount, field %d pos %d",
+                    field, pos), pos);
         } catch (IndexOutOfBoundsException ex) {
             throw new ParseException(String.format(
                     "Insufficient data for AMOUNT field %d, pos %d", field, pos), pos);
